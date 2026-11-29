@@ -1,5 +1,7 @@
 # PTD — Plan Track Done
 
+[![PTD MCP server](https://glama.ai/mcp/servers/danimoya/ptd/badges/score.svg)](https://glama.ai/mcp/servers/danimoya/ptd)
+
 > Plan the work in one view, log the work in the other — same task, same source
 > of truth, whether a human or an agent did it.
 
