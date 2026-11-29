@@ -37,5 +37,6 @@ A running deployment describes itself. None of these need a credential:
 | `GET /.well-known/oauth-authorization-server` | OAuth 2.1 metadata for connector clients (RFC 8414) |
 | `GET /.well-known/oauth-protected-resource` | Which authorization server protects `/mcp` (RFC 9728) |
 | `GET /api/health` | `{"status":"ok"}` — no auth, used by the container health check |
+| `POST /mcp` (`initialize`, `ping`, `tools/list`) | The same catalog over MCP. `tools/call` and every other method still need a bearer token |
 
 `GET /api/actions` needs a credential and lists only what *that* caller may run.

@@ -200,8 +200,14 @@ POST /api/auth/oidc/exchange            the code for the session token
   passing its ids.
 - **A missing id and another organization's id both answer `404`.** The endpoint
   cannot be used to probe which ids exist elsewhere.
-- **An MCP session is built per request** and registers only the tools the caller's
-  role allows, so an agent never sees a tool it would be refused for.
+- **An authenticated MCP session is built per request** and registers only the tools
+  the caller's role allows, so an agent never sees a tool it would be refused for.
+  The transport is stateless: no `mcp-session-id` is issued, and a presented id is
+  not looked up. A request with no valid credential does not build that session or
+  an auth context at all. `initialize`, `ping`, `notifications/initialized` and
+  `tools/list` answer from the code registry — the same list for every caller, with
+  no organization, user or plan in it. Every other method, including `tools/call`,
+  `resources/*` and `prompts/*`, is HTTP 401.
 - Two rules are finer-grained than roles: a `member` may complete only a task
   assigned to themselves, and may correct or delete only their own ledger lines.
 
@@ -230,6 +236,7 @@ re-serialized body does not match.
 | Scope | Limit |
 |---|---|
 | Everything under `/api` | 300 requests/minute |
+| Unauthenticated `POST`, `GET` and `DELETE /mcp` | 60 requests/minute per IP. A valid bearer token does not count against this |
 | `/api/auth/*` (sign-in, reset, TOTP setup/verify/step-up, OIDC start and exchange), `POST /api/agent/register` | 20 per 15 minutes |
 | A single account's 2FA step-up | 5 wrong codes per 5 minutes, then refused regardless of IP |
 | OAuth client registration, CSV upload | 10/minute |
@@ -246,6 +253,8 @@ Unauthenticated endpoints, on purpose:
 |---|---|
 | `GET /api/health` | Container and monitor health checks |
 | `GET /.well-known/ai-agent.json`, `GET /llms.txt`, `GET /openapi.json` | Self-description; they list the registry, never any data |
+| `POST /mcp` with `initialize`, `notifications/initialized`, `ping` or `tools/list` | The same registry over MCP. The list is static: no organization, user or plan is consulted, and the handlers behind it are never run. Rate limited |
+| `POST /mcp` with any other method, `GET /mcp`, `DELETE /mcp` | 401 unless the bearer token verifies. `tools/call` never runs anonymously |
 | `GET /.well-known/oauth-*` | Connector discovery (RFC 8414 / RFC 9728) |
 | `POST /oauth/register`, `POST /oauth/token`, `POST /oauth/revoke` | The OAuth 2.1 flow. PKCE `S256` is required, so an intercepted code is useless |
 | `POST /api/agent/register` | Agent signup. Needs a valid invite code to join an existing organization, and is rate limited |

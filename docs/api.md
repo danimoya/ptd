@@ -247,10 +247,10 @@ Change an app's name, URLs, repo, stack or archived flag. Omitted fields are lef
 | field | type | | meaning |
 |---|---|---|---|
 | `appId` | integer | required | App id, from app.list. |
-| `name` | string | optional |  |
-| `urls` | effects[] | optional |  |
-| `repo` | string | optional, nullable |  |
-| `stack` | string[] | optional |  |
+| `name` | string | optional | New display name. |
+| `urls` | effects[] | optional | Replacement list of http(s) URLs for this app. |
+| `repo` | string | optional, nullable | Source repository, or null to clear it. |
+| `stack` | string[] | optional | Replacement list of stack labels. |
 | `archived` | boolean | optional | Archive hides the app from app.list and the KPI count without deleting its history. |
 
 #### `budget.check`
@@ -415,7 +415,7 @@ Retire a field without losing what cards already recorded in it: the values stay
 
 | field | type | | meaning |
 |---|---|---|---|
-| `fieldId` | integer | required |  |
+| `fieldId` | integer | required | Custom field id, from field.list. |
 | `archived` | boolean | optional | Default true |
 
 #### `field.create`
@@ -449,11 +449,11 @@ Rename a field, reorder it, change a select's options or (un)archive it. `kind` 
 
 | field | type | | meaning |
 |---|---|---|---|
-| `fieldId` | integer | required |  |
-| `name` | string | optional |  |
+| `fieldId` | integer | required | Custom field id, from field.list. |
+| `name` | string | optional | New field name. |
 | `options` | string[] | optional | Choices for a select or multiselect field; rejected for every other kind |
-| `position` | integer | optional |  |
-| `archived` | boolean | optional |  |
+| `position` | integer | optional | Display order, ascending. |
+| `archived` | boolean | optional | Archive hides the field without deleting stored values. |
 
 #### `stream.attach_app`
 
@@ -463,8 +463,8 @@ Allow cards in this lane to be filed against the given app. Idempotent.
 
 | field | type | | meaning |
 |---|---|---|---|
-| `streamId` | integer | required |  |
-| `appId` | integer | required |  |
+| `streamId` | integer | required | Stream id, from stream.list. |
+| `appId` | integer | required | App id, from app.list. |
 
 #### `stream.create`
 
@@ -474,7 +474,7 @@ Open a new swim-lane. Optionally attach the apps whose work will be filed under 
 
 | field | type | | meaning |
 |---|---|---|---|
-| `name` | string | required |  |
+| `name` | string | required | Lane name. |
 | `color` | string | optional, nullable | Lane colour, e.g. #8a3324 or an hsl triple |
 | `appIds` | integer[] | optional | Apps to attach immediately |
 
@@ -486,8 +486,8 @@ Stop filing this lane's cards against the app. Any card in the lane still pointi
 
 | field | type | | meaning |
 |---|---|---|---|
-| `streamId` | integer | required |  |
-| `appId` | integer | required |  |
+| `streamId` | integer | required | Stream id, from stream.list. |
+| `appId` | integer | required | App id, from app.list. |
 
 #### `stream.list`
 
@@ -518,8 +518,8 @@ Rename a swim-lane. Writes one stream_renamed history row per card in the lane s
 
 | field | type | | meaning |
 |---|---|---|---|
-| `streamId` | integer | required |  |
-| `name` | string | required |  |
+| `streamId` | integer | required | Stream id, from stream.list. |
+| `name` | string | required | New lane name. |
 
 #### `stream.update`
 
@@ -529,9 +529,9 @@ Change a lane's colour, archive state, board position or monthly agent budget in
 
 | field | type | | meaning |
 |---|---|---|---|
-| `streamId` | integer | required |  |
-| `color` | string | optional, nullable |  |
-| `archived` | boolean | optional |  |
+| `streamId` | integer | required | Stream id, from stream.list. |
+| `color` | string | optional, nullable | Lane colour, or null to clear it. |
+| `archived` | boolean | optional | Archive hides the lane without deleting its cards. |
 | `position` | integer | optional | Lane order on the board, ascending |
 | `agentBudgetUsd` | number | optional, nullable | Spend ceiling for agent work in this lane |
 | `customerId` | integer | optional, nullable | Customer this lane is billed to (null to unbill) |
@@ -606,7 +606,7 @@ Draft a new card. Without a startDate it goes to the backlog; with one it is sch
 
 | field | type | | meaning |
 |---|---|---|---|
-| `title` | string | required |  |
+| `title` | string | required | Card title. |
 | `description` | string | optional | HTML from the card editor, or plain text |
 | `streamId` | integer | optional | Swim-lane the card belongs to |
 | `appId` | integer | optional | Product/app the work lands in — must be attached to streamId when both are given |
@@ -619,7 +619,7 @@ Draft a new card. Without a startDate it goes to the backlog; with one it is sch
 | `urgency` | integer | optional | Urgency on a 0–10 scale |
 | `impact` | integer | optional | Impact on a 0–10 scale |
 | `effort` | integer | optional | Effort on a 0–10 scale |
-| `tags` | string[] | optional |  |
+| `tags` | string[] | optional | Labels on the card. |
 | `status` | `backlog` \| `triaged` \| `in-progress` \| `completed` \| `wontfix` | optional | Overrides the startDate-derived default |
 
 #### `task.custom_values`
@@ -789,22 +789,22 @@ Patch any subset of a card's fields. Cascades every dependent forward when start
 | field | type | | meaning |
 |---|---|---|---|
 | `taskId` | integer | required | Task id |
-| `title` | string | optional |  |
-| `description` | string | optional, nullable |  |
-| `status` | `backlog` \| `triaged` \| `in-progress` \| `completed` \| `wontfix` | optional |  |
+| `title` | string | optional | New title. |
+| `description` | string | optional, nullable | Replacement body, HTML or plain text, or null to clear it. |
+| `status` | `backlog` \| `triaged` \| `in-progress` \| `completed` \| `wontfix` | optional | Workflow status. |
 | `streamId` | integer | optional, nullable | null detaches the card from its stream |
 | `appId` | integer | optional, nullable | Must be attached to the card's stream; null clears it |
-| `externalKey` | string | optional, nullable |  |
-| `estimatedDuration` | integer | optional, nullable |  |
+| `externalKey` | string | optional, nullable | Stable id from the source system, or null to clear it. |
+| `estimatedDuration` | integer | optional, nullable | Working length in days, or null to clear it. |
 | `startDate` | string | optional, nullable | null unschedules the card back to the backlog |
 | `dueDate` | string | optional, nullable | ISO 8601 date, e.g. 2026-03-01 or 2026-03-01T00:00:00Z |
 | `dependencies` | integer[] | optional | Replaces the list; cycles are rejected |
-| `assignedTo` | integer | optional, nullable |  |
+| `assignedTo` | integer | optional, nullable | Member who owns the card, or null to unassign. |
 | `urgency` | integer | optional | Urgency on a 0–10 scale |
 | `impact` | integer | optional | Impact on a 0–10 scale |
 | `effort` | integer | optional | Effort on a 0–10 scale |
-| `tags` | string[] | optional |  |
-| `completed` | boolean | optional |  |
+| `tags` | string[] | optional | Replacement list of labels. |
+| `completed` | boolean | optional | true marks the card complete. |
 
 #### `tasks_by_assignee`
 
@@ -1311,10 +1311,10 @@ What PTD thinks a set of token counts costs, using the same table `time_entry.at
 | field | type | | meaning |
 |---|---|---|---|
 | `model` | string | required | Model id, e.g. claude-opus-5 or gpt-4o-mini. |
-| `inputTokens` | integer | optional |  |
-| `outputTokens` | integer | optional |  |
-| `cacheReadTokens` | integer | optional |  |
-| `cacheCreationTokens` | integer | optional |  |
+| `inputTokens` | integer | optional | Uncached input tokens. |
+| `outputTokens` | integer | optional | Output tokens. |
+| `cacheReadTokens` | integer | optional | Tokens read from cache. |
+| `cacheCreationTokens` | integer | optional | Tokens written to cache. |
 | `cacheTtl` | `5m` \| `1h` | optional | TTL of the cache writes: 5m costs 1.25× input, 1h costs 2×. Default 5m. |
 
 ### Org — members, imports, calendar, integrations, billing
@@ -1374,7 +1374,7 @@ Who did what in this organization, newest first: sign-ins and failed sign-ins, 2
 | `to` | string | optional | ISO 8601 upper bound, inclusive. |
 | `kind` | string | optional | One kind, e.g. "member.role_changed". A trailing dot is a prefix: "token." matches every token event. |
 | `limit` | integer | optional | Rows to return (default 50, max 200). |
-| `offset` | integer | optional |  |
+| `offset` | integer | optional | How many rows to skip (default 0). |
 
 #### `billing.change_plan`
 
@@ -1489,7 +1489,7 @@ Stop syncing one stream. Existing cards keep their `gh:owner/name#N` externalKey
 
 | field | type | | meaning |
 |---|---|---|---|
-| `streamId` | integer | required |  |
+| `streamId` | integer | required | Stream id to stop syncing. |
 
 #### `ical.url`
 

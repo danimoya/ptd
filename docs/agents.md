@@ -66,9 +66,12 @@ audit log.
 
 ## MCP
 
-`POST /mcp`, streamable HTTP, `Authorization: Bearer ptd_…`. The server is built
-per request and registers **only the tools the caller's role allows**, so an agent
-does not see a tool it would be refused for.
+`POST /mcp`, streamable HTTP. `initialize`, `ping`, `notifications/initialized` and
+`tools/list` describe the tool catalog and do not need a token — the list is the
+whole registry, the same for every caller. **Calling** a tool needs
+`Authorization: Bearer ptd_…`. The server is built per request and, once you are
+signed in, registers **only the tools the caller's role allows**, so an agent does
+not see a tool it would be refused for. There is no session id to reuse.
 
 ### Claude Code
 
@@ -100,8 +103,10 @@ Hosted connectors cannot be handed a pasted token, so PTD is also an **OAuth 2.1
 authorization server**. Add `https://ptd.example/mcp` as a custom connector and the
 client discovers the rest itself:
 
-1. `POST /mcp` without a token → `401` plus
-   `WWW-Authenticate: Bearer realm="ptd", resource_metadata="…/.well-known/oauth-protected-resource"`
+1. `POST /mcp` `tools/call` (or any method other than `initialize`, `ping`,
+   `notifications/initialized` and `tools/list`) without a token → `401` plus
+   `WWW-Authenticate: Bearer realm="ptd", resource_metadata="…/.well-known/oauth-protected-resource"`.
+   `initialize` and `tools/list` themselves succeed without a token; they carry no data.
 2. `GET /.well-known/oauth-protected-resource` → this resource and its authorization
    server (RFC 9728)
 3. `GET /.well-known/oauth-authorization-server` → endpoints, grants, PKCE (RFC 8414)

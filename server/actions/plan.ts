@@ -233,7 +233,7 @@ defineAction({
 /* ─────────────────────────── manager mutations ─────────────────────────── */
 
 const createInput = z.object({
-  title: z.string().min(1).max(500),
+  title: z.string().min(1).max(500).describe("Card title."),
   description: z.string().optional().describe("HTML from the card editor, or plain text"),
   streamId: z.number().int().optional().describe("Swim-lane the card belongs to"),
   appId: z.number().int().optional().describe("Product/app the work lands in — must be attached to streamId when both are given"),
@@ -246,7 +246,7 @@ const createInput = z.object({
   urgency: score("Urgency").optional(),
   impact: score("Impact").optional(),
   effort: score("Effort").optional(),
-  tags: z.array(z.string().max(60)).optional(),
+  tags: z.array(z.string().max(60)).optional().describe("Labels on the card."),
   status: z.enum(TASK_STATUSES).optional().describe("Overrides the startDate-derived default"),
 });
 
@@ -325,22 +325,22 @@ defineAction({
 
 const updateInput = z.object({
   taskId: taskIdArg,
-  title: z.string().min(1).max(500).optional(),
-  description: z.string().nullable().optional(),
-  status: z.enum(TASK_STATUSES).optional(),
+  title: z.string().min(1).max(500).optional().describe("New title."),
+  description: z.string().nullable().optional().describe("Replacement body, HTML or plain text, or null to clear it."),
+  status: z.enum(TASK_STATUSES).optional().describe("Workflow status."),
   streamId: z.number().int().nullable().optional().describe("null detaches the card from its stream"),
   appId: z.number().int().nullable().optional().describe("Must be attached to the card's stream; null clears it"),
-  externalKey: z.string().max(128).nullable().optional(),
-  estimatedDuration: z.number().int().min(1).nullable().optional(),
+  externalKey: z.string().max(128).nullable().optional().describe("Stable id from the source system, or null to clear it."),
+  estimatedDuration: z.number().int().min(1).nullable().optional().describe("Working length in days, or null to clear it."),
   startDate: dateArg.nullable().optional().describe("null unschedules the card back to the backlog"),
   dueDate: dateArg.nullable().optional(),
   dependencies: z.array(z.number().int()).optional().describe("Replaces the list; cycles are rejected"),
-  assignedTo: z.number().int().nullable().optional(),
+  assignedTo: z.number().int().nullable().optional().describe("Member who owns the card, or null to unassign."),
   urgency: score("Urgency").optional(),
   impact: score("Impact").optional(),
   effort: score("Effort").optional(),
-  tags: z.array(z.string().max(60)).optional(),
-  completed: z.boolean().optional(),
+  tags: z.array(z.string().max(60)).optional().describe("Replacement list of labels."),
+  completed: z.boolean().optional().describe("true marks the card complete."),
 });
 
 defineAction({
@@ -705,7 +705,7 @@ defineAction({
   title: "Create stream",
   description: "Open a new swim-lane. Optionally attach the apps whose work will be filed under it; a card may only point at an app its stream owns.",
   input: z.object({
-    name: z.string().min(1).max(255),
+    name: z.string().min(1).max(255).describe("Lane name."),
     color: z.string().max(16).nullable().optional().describe("Lane colour, e.g. #8a3324 or an hsl triple"),
     appIds: z.array(z.number().int()).optional().describe("Apps to attach immediately"),
   }),
@@ -721,7 +721,10 @@ defineAction({
   name: "stream.rename",
   title: "Rename stream",
   description: "Rename a swim-lane. Writes one stream_renamed history row per card in the lane so a card's own history explains the new label.",
-  input: z.object({ streamId: z.number().int().positive(), name: z.string().min(1).max(255) }),
+  input: z.object({
+    streamId: z.number().int().positive().describe("Stream id, from stream.list."),
+    name: z.string().min(1).max(255).describe("New lane name."),
+  }),
   requiredRole: "manager",
   surface: "plan",
   handler: async (args, ctx) => renameStream(ctx.orgId, args.streamId, args.name, actorFrom(ctx)),
@@ -732,9 +735,9 @@ defineAction({
   title: "Update stream",
   description: "Change a lane's colour, archive state, board position or monthly agent budget in USD.",
   input: z.object({
-    streamId: z.number().int().positive(),
-    color: z.string().max(16).nullable().optional(),
-    archived: z.boolean().optional(),
+    streamId: z.number().int().positive().describe("Stream id, from stream.list."),
+    color: z.string().max(16).nullable().optional().describe("Lane colour, or null to clear it."),
+    archived: z.boolean().optional().describe("Archive hides the lane without deleting its cards."),
     position: z.number().int().min(0).optional().describe("Lane order on the board, ascending"),
     agentBudgetUsd: z.number().nonnegative().nullable().optional().describe("Spend ceiling for agent work in this lane"),
     customerId: z.number().int().positive().nullable().optional().describe("Customer this lane is billed to (null to unbill)"),
@@ -769,7 +772,10 @@ defineAction({
   name: "stream.attach_app",
   title: "Attach an app to a stream",
   description: "Allow cards in this lane to be filed against the given app. Idempotent.",
-  input: z.object({ streamId: z.number().int().positive(), appId: z.number().int().positive() }),
+  input: z.object({
+    streamId: z.number().int().positive().describe("Stream id, from stream.list."),
+    appId: z.number().int().positive().describe("App id, from app.list."),
+  }),
   requiredRole: "manager",
   surface: "plan",
   handler: async (args, ctx) => attachApp(ctx.orgId, args.streamId, args.appId, actorFrom(ctx)),
@@ -779,7 +785,10 @@ defineAction({
   name: "stream.detach_app",
   title: "Detach an app from a stream",
   description: "Stop filing this lane's cards against the app. Any card in the lane still pointing at it has its appId cleared.",
-  input: z.object({ streamId: z.number().int().positive(), appId: z.number().int().positive() }),
+  input: z.object({
+    streamId: z.number().int().positive().describe("Stream id, from stream.list."),
+    appId: z.number().int().positive().describe("App id, from app.list."),
+  }),
   requiredRole: "manager",
   surface: "plan",
   handler: async (args, ctx) => detachApp(ctx.orgId, args.streamId, args.appId, actorFrom(ctx)),
