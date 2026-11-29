@@ -167,7 +167,7 @@ defineAction({
   title: "Unmap a stream from GitHub",
   description:
     "Stop syncing one stream. Existing cards keep their `gh:owner/name#N` externalKey and their history; nothing is deleted on either side, and mapping the stream again picks the same cards back up.",
-  input: z.object({ streamId: z.number().int().positive() }),
+  input: z.object({ streamId: z.number().int().positive().describe("Stream id to stop syncing.") }),
   requiredRole: "admin",
   audited: true,
   surface: "org",

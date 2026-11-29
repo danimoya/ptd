@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.danimoya/ptd",
+  "title": "PTD — Plan Track Done",
+  "description": "Hybrid human+AI work tracker: tasks with human minutes vs agent tokens and cost.",
+  "websiteUrl": "https://ptd.foor.tech",
+  "repository": {
+    "url": "https://github.com/danimoya/ptd",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://ptd.foor.tech/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer ptd_… agent or member token",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "icons": [
+    {
+      "src": "https://ptd.foor.tech/favicon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ]
+}

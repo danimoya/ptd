@@ -71,7 +71,7 @@ defineAction({
   input: z.object({
     ...rangeShape,
     limit: z.number().int().min(1).max(AUDIT_PAGE_LIMIT).optional().describe(`Rows to return (default 50, max ${AUDIT_PAGE_LIMIT}).`),
-    offset: z.number().int().min(0).optional(),
+    offset: z.number().int().min(0).optional().describe("How many rows to skip (default 0)."),
   }),
   requiredRole: "admin",
   surface: "org",

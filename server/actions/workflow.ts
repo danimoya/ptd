@@ -191,11 +191,11 @@ defineAction({
   description:
     "Rename a field, reorder it, change a select's options or (un)archive it. `kind` is immutable — the values already on cards were validated against it. An option still used by a card cannot be removed.",
   input: z.object({
-    fieldId: z.number().int().positive(),
-    name: z.string().min(1).max(80).optional(),
+    fieldId: z.number().int().positive().describe("Custom field id, from field.list."),
+    name: z.string().min(1).max(80).optional().describe("New field name."),
     options: optionsArg,
-    position: z.number().int().min(0).optional(),
-    archived: z.boolean().optional(),
+    position: z.number().int().min(0).optional().describe("Display order, ascending."),
+    archived: z.boolean().optional().describe("Archive hides the field without deleting stored values."),
   }),
   requiredRole: "manager",
   surface: "plan",
@@ -223,7 +223,10 @@ defineAction({
   title: "Archive a custom field",
   description:
     "Retire a field without losing what cards already recorded in it: the values stay in the database but stop being offered, returned or writable. Pass archived: false to bring it back.",
-  input: z.object({ fieldId: z.number().int().positive(), archived: z.boolean().optional().describe("Default true") }),
+  input: z.object({
+    fieldId: z.number().int().positive().describe("Custom field id, from field.list."),
+    archived: z.boolean().optional().describe("Default true"),
+  }),
   requiredRole: "manager",
   surface: "plan",
   handler: async (args, ctx) => ({
