@@ -203,3 +203,50 @@ describe("the form", () => {
     expect(honeypot.closest("[aria-hidden='true']")).not.toBeNull();
   });
 });
+
+describe("the way into checkout", () => {
+  it("carries Team monthly into registration", () => {
+    renderPricing();
+    const cta = screen.getByTestId("pricing-cta");
+    expect(cta).toHaveTextContent("Start Team");
+    expect(cta).toHaveAttribute("href", "/auth?mode=register&plan=team&interval=month");
+  });
+
+  it("carries Business yearly when that is what is on the page", () => {
+    renderPricing();
+    fireEvent.click(screen.getByTestId("cycle-annual"));
+    fireEvent.click(screen.getByTestId("plan-business"));
+    const cta = screen.getByTestId("pricing-cta");
+    expect(cta).toHaveTextContent("Start Business");
+    expect(cta).toHaveAttribute("href", "/auth?mode=register&plan=business&interval=year");
+    expect(screen.getByTestId("hosted-price")).toHaveTextContent("$490");
+  });
+
+  it("keeps Free as a registration with no plan to buy", () => {
+    renderPricing();
+    fireEvent.click(screen.getByTestId("plan-free"));
+    const cta = screen.getByTestId("pricing-cta");
+    expect(cta).toHaveTextContent("Create a free organization");
+    expect(cta).toHaveAttribute("href", "/auth?mode=register");
+  });
+
+  it("says the founding discount lasts 12 months and does not mention Stripe Tax", () => {
+    renderPricing();
+    fireEvent.click(screen.getByTestId("plan-business"));
+    expect(screen.getByTestId("pricing-founding").textContent).toContain(
+      "40% off for your first 12 months, for the first 100 organizations",
+    );
+    expect(screen.getByTestId("pricing-founding").textContent).toContain("FOUNDING");
+    expect(screen.getByTestId("pricing-face").textContent).not.toContain("Stripe Tax");
+    expect(screen.getByTestId("pricing-face").textContent).toContain("Priority support");
+  });
+
+  it("links the legal pages and an existing organization", () => {
+    renderPricing();
+    const legal = screen.getByTestId("pricing-legal");
+    expect(legal.querySelector('a[href="/terms"]')).toBeTruthy();
+    expect(legal.querySelector('a[href="/privacy"]')).toBeTruthy();
+    expect(legal.querySelector('a[href="/refunds"]')).toBeTruthy();
+    expect(screen.getByTestId("pricing-existing")).toHaveAttribute("href", "/org/billing?tab=billing");
+  });
+});

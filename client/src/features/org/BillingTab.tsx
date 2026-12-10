@@ -1,6 +1,6 @@
 // Classic JSX transform (tsconfig keeps jsx: "preserve"), so React must be in scope.
 import React, { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, CreditCard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
@@ -15,6 +15,7 @@ import {
   changePlan,
   getBillingStatus,
   intervalWord,
+  isInterval,
   isPaidPlan,
   money,
   moneyExact,
@@ -31,6 +32,7 @@ import {
   type PaidPlan,
   type PlanDescription,
 } from "./billing/api";
+import { LEGAL_PAGES } from "@/pages/Legal";
 import { capLine, planIncludes, seatLine, PLAN_GIST } from "./billing/copy";
 import { Banner, INK_BUTTON, IntervalSwitch, Meter, OUTLINE_BUTTON, QUIET_BUTTON, Row, StatementRow } from "./billing/parts";
 
@@ -53,7 +55,9 @@ export default function BillingTab() {
   const checkout = params.get("checkout");
   const portalReturn = params.get("portal") === "return";
   const sessionId = params.get("session_id");
+  const buy = params.get("buy");
   const syncedOnce = useRef(false);
+  const boughtOnce = useRef(false);
   /** null means "whatever the subscription is billed on". */
   const [cycle, setCycle] = useState<Interval | null>(null);
   const [picked, setPicked] = useState<BillingPlan | null>(null);
@@ -115,6 +119,28 @@ export default function BillingTab() {
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkout, sessionId, status.data?.hosted]);
+
+  // A pricing-page CTA lands here as ?buy=team:year. Show that plan, then start
+  // checkout once — unless new subscriptions are paused, or this org already pays.
+  useEffect(() => {
+    if (!buy) return;
+    const [plan, interval] = buy.split(":");
+    if (isPaidPlan(plan)) setPicked(plan);
+    if (isInterval(interval)) setCycle(interval);
+  }, [buy]);
+
+  useEffect(() => {
+    if (!buy || boughtOnce.current || role !== "owner") return;
+    if (!status.data?.hosted || status.data.plan !== "free" || status.data.checkoutPaused) return;
+    const [plan, interval] = buy.split(":");
+    if (!isPaidPlan(plan) || !isInterval(interval)) return;
+    boughtOnce.current = true;
+    const next = new URLSearchParams(params);
+    next.delete("buy");
+    setParams(next, { replace: true });
+    upgrade.mutate({ plan, interval });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buy, role, status.data?.hosted, status.data?.plan, status.data?.checkoutPaused]);
 
   if (status.isLoading) {
     return (
@@ -192,6 +218,11 @@ export default function BillingTab() {
           Stripe is not fully configured on this deployment, so checkout will refuse. Set <code className="font-mono text-[11.5px]">STRIPE_SECRET_KEY</code> and all
           four plan prices: <code className="font-mono text-[11.5px]">STRIPE_PRICE_TEAM_MONTHLY</code>, <code className="font-mono text-[11.5px]">STRIPE_PRICE_TEAM_YEARLY</code>,{" "}
           <code className="font-mono text-[11.5px]">STRIPE_PRICE_BUSINESS_MONTHLY</code>, <code className="font-mono text-[11.5px]">STRIPE_PRICE_BUSINESS_YEARLY</code>.
+        </Banner>
+      ) : null}
+      {s.checkoutPaused === true ? (
+        <Banner tone="warn" testId="billing-banner-paused" icon={<AlertTriangle className="h-3.5 w-3.5" />}>
+          Checkout is paused. Existing subscriptions and the billing portal are unaffected.
         </Banner>
       ) : null}
 
@@ -291,7 +322,7 @@ export default function BillingTab() {
               <button
                 type="button"
                 onClick={() => upgrade.mutate({ plan: selected, interval })}
-                disabled={upgrade.isPending}
+                disabled={upgrade.isPending || s.checkoutPaused === true}
                 className={INK_BUTTON}
                 data-testid="billing-upgrade"
               >
@@ -363,11 +394,22 @@ export default function BillingTab() {
         </div>
 
         {s.foundingCode ? (
-          <p className="px-4 pb-4 text-[13px] font-serif text-ink-muted" data-testid="billing-founding">
-            Founding members: 40% off for the first 100 organizations. Type{" "}
-            <code className="font-mono text-[11.5px] text-ink">{s.foundingCode}</code> in the promotion-code field at Checkout.
+          <p className="px-4 pb-2 text-[13px] font-serif text-ink-muted" data-testid="billing-founding">
+            Founding members: 40% off for your first 12 months, for the first 100 organizations. Enter code{" "}
+            <code className="font-mono text-[11.5px] text-ink">{s.foundingCode}</code> at checkout.
           </p>
         ) : null}
+        <p className="px-4 pb-4 text-[13px] font-serif text-ink-muted" data-testid="billing-legal">
+          {LEGAL_PAGES.map((page, i) => (
+            <React.Fragment key={page.href}>
+              {i === 0 ? null : i === LEGAL_PAGES.length - 1 ? " and " : ", "}
+              <Link to={page.href} className="underline underline-offset-4 hover:text-ink">
+                {page.title}
+              </Link>
+            </React.Fragment>
+          ))}
+          .
+        </p>
       </section>
 
       <section className="paper-flat" data-testid="billing-usage">

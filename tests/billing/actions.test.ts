@@ -351,3 +351,51 @@ describe("PTD_HOSTED unset (every self-hosted deployment)", () => {
     expect(stub.calls).toHaveLength(0);
   });
 });
+
+describe("checkout kill switch (PTD_CHECKOUT_ENABLED)", () => {
+  it("refuses billing.checkout before touching the database or Stripe when set to 0", async () => {
+    process.env.PTD_CHECKOUT_ENABLED = "0";
+    fakeDb.selects = [];
+    fakeDb.updates = [];
+    const err = await runAction("billing.checkout", { plan: "team" }, ctx()).catch((e) => e);
+    expect(err).toBeInstanceOf(ActionError);
+    expect((err as InstanceType<typeof ActionError>).code).toBe("conflict");
+    expect((err as Error).message).toMatch(/Checkout is paused/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(stub.callsTo("/v1/customers")).toHaveLength(0);
+    expect(stub.callsTo("/v1/checkout/sessions")).toHaveLength(0);
+    expect(fakeDb.selects).toHaveLength(0);
+    expect(fakeDb.updates).toHaveLength(0);
+  });
+
+  it.each(["false", "OFF", " no "])("also pauses for %j", async (value) => {
+    process.env.PTD_CHECKOUT_ENABLED = value;
+    fakeDb.selects = [];
+    await expect(runAction("billing.checkout", { plan: "business", interval: "year" }, ctx())).rejects.toThrow(/Checkout is paused/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fakeDb.selects).toHaveLength(0);
+  });
+
+  it.each([undefined, "", "1", "true", "yes"])("leaves checkout open when the variable is %j", async (value) => {
+    if (value === undefined) delete process.env.PTD_CHECKOUT_ENABLED;
+    else process.env.PTD_CHECKOUT_ENABLED = value;
+    const res = (await runAction("billing.checkout", { plan: "team" }, ctx())) as Record<string, any>;
+    expect(res.url).toBe("https://checkout.stripe.com/c/pay/cs_test_stub");
+  });
+
+  it("reports checkoutPaused on billing.status and leaves the portal and plan changes alone", async () => {
+    process.env.PTD_CHECKOUT_ENABLED = "off";
+    expect((await runAction("billing.status", {}, ctx("admin"))) as Record<string, any>).toMatchObject({ checkoutPaused: true });
+    delete process.env.PTD_CHECKOUT_ENABLED;
+    expect((await runAction("billing.status", {}, ctx("admin"))) as Record<string, any>).toMatchObject({ checkoutPaused: false });
+
+    process.env.PTD_CHECKOUT_ENABLED = "0";
+    fakeDb.reset().setOrg({ id: ORG_ID, plan: "team", stripeCustomerId: "cus_live", stripeSubscriptionId: "sub_live" });
+    fakeDb.setIntegration({ orgId: ORG_ID, kind: "billing", config: { interval: "month", items: { base: "si_base", cert: "si_cert", ai: "si_ai" }, status: "active" } });
+    seats(2, 1);
+    const portal = (await runAction("billing.portal", {}, ctx())) as Record<string, any>;
+    expect(portal.url).toBeTruthy();
+    const changed = (await runAction("billing.change_plan", { plan: "business" }, ctx())) as Record<string, any>;
+    expect(changed).toMatchObject({ hosted: true, plan: "business" });
+  });
+});

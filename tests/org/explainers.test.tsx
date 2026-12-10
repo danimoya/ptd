@@ -38,7 +38,7 @@ const ROUTES: Record<string, unknown> = {
     plans: [
       { plan: "free", label: "Free", prices: null, limits: { humanSeats: 3, totalMembers: 3, includedHumanSeats: 3, billableSeats: false }, features: ["surfaces"], seatPrices: null, certInvoiceUsd: null },
       { plan: "team", label: "Team", prices: { month: 15, year: 150 }, limits: { humanSeats: 10, totalMembers: 100, includedHumanSeats: 10, billableSeats: false }, features: ["surfaces", "integrations", "oauth_connectors", "webhooks", "importers", "certified_invoices", "ai"], seatPrices: null, certInvoiceUsd: 1 },
-      { plan: "business", label: "Business", prices: { month: 49, year: 490 }, limits: { humanSeats: null, totalMembers: 100, includedHumanSeats: 50, billableSeats: true }, features: ["surfaces", "integrations", "oauth_connectors", "webhooks", "importers", "certified_invoices", "ai", "security_policy", "audit_export", "stripe_tax", "priority_support", "ai_priority"], seatPrices: { month: 2, year: 20 }, certInvoiceUsd: null },
+      { plan: "business", label: "Business", prices: { month: 49, year: 490 }, limits: { humanSeats: null, totalMembers: 100, includedHumanSeats: 50, billableSeats: true }, features: ["surfaces", "integrations", "oauth_connectors", "webhooks", "importers", "certified_invoices", "ai", "security_policy", "audit_export", "priority_support", "ai_priority"], seatPrices: { month: 2, year: 20 }, certInvoiceUsd: null },
     ],
     limits: { humanSeats: 3, totalMembers: 3, includedHumanSeats: 3, billableSeats: false, members: 3 },
     usage: { humans: 1, agents: 1, total: 2, members: 2, seatOverage: 0, seatCostUsd: 0 },

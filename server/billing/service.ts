@@ -45,6 +45,55 @@ export function isHosted(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.PTD_HOSTED === "1";
 }
 
+/**
+ * Kill switch for *new* subscriptions.
+ *
+ * `PTD_CHECKOUT_ENABLED` set to `0`, `false`, `off` or `no` makes
+ * `billing.checkout` refuse before it talks to the database or to Stripe.
+ * The webhook, the billing portal, plan changes, metering and seat sync keep
+ * working, so a subscriber who already paid is unaffected. Unset, or any
+ * other value, means checkout is open — deploying this code changes nothing
+ * until the variable is set.
+ */
+export function checkoutEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = (env.PTD_CHECKOUT_ENABLED ?? "").trim().toLowerCase();
+  return !["0", "false", "off", "no"].includes(raw);
+}
+
+export const CHECKOUT_PAUSED_MESSAGE =
+  "Checkout is paused. Existing subscriptions and the billing portal are unaffected.";
+
+/**
+ * `STRIPE_MANAGED_PAYMENTS=1` makes Stripe (or its affiliate) the seller of
+ * record on a new Checkout Session. Anything other than `1`, including unset,
+ * leaves the session as it is today.
+ *
+ * Confirmed against Stripe's docs for API versions at and after
+ * 2025-03-31.basil (this client pins 2026-08-26.dahlia): the parameter is
+ * `managed_payments[enabled]=true`. Under it Stripe rejects `automatic_tax`,
+ * `tax_id_collection` and `customer_update`, because it collects the address
+ * and the tax itself. A pre-created `customer` is accepted and updated.
+ *
+ * TODO(sandbox): those docs do not explicitly say Billing meter prices are
+ * accepted on a Managed Payments subscription. The certified-invoice and AI
+ * meter items are still sent. Prove that in the Stripe sandbox before turning
+ * the flag on for live traffic.
+ */
+export function managedPaymentsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.STRIPE_MANAGED_PAYMENTS === "1";
+}
+
+/**
+ * `STRIPE_REQUIRE_TERMS=1` asks Checkout for an explicit Terms checkbox
+ * (`consent_collection[terms_of_service]=required`). Stripe only shows it when
+ * a Terms of Service URL is saved in the Dashboard's public details. Confirmed
+ * on the current Checkout Session create reference; it is not in Managed
+ * Payments' list of parameters that must be omitted.
+ */
+export function termsConsentRequired(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.STRIPE_REQUIRE_TERMS === "1";
+}
+
 /** A client or an explanatory throw — never a half-configured no-op. */
 export function requireStripe(env: NodeJS.ProcessEnv = process.env, fetchImpl?: FetchLike): StripeClient {
   if (!env.STRIPE_SECRET_KEY) throw new StripeNotConfiguredError();
@@ -450,19 +499,23 @@ export function checkoutLineItems(input: CheckoutInput): Record<string, unknown>
 export function checkoutParams(input: CheckoutInput): Record<string, unknown> {
   const env = input.env ?? process.env;
   const base = input.base ?? currentBaseUrl(env);
-  const tax = taxEnabled(env);
+  const mor = managedPaymentsEnabled(env);
+  // Managed Payments is the merchant of record and handles tax. The Stripe Tax
+  // block must not be sent alongside it — Stripe rejects the session.
+  const tax = !mor && taxEnabled(env);
   return {
     mode: "subscription",
     customer: input.customerId,
     client_reference_id: String(input.orgId),
     // No payment_method_types: dynamic payment methods, configured in the Dashboard.
+    // Managed Payments also forbids pinning them; we never did.
     line_items: checkoutLineItems(input),
     success_url: billingReturnUrl({ checkout: "success", plan: input.plan, session_id: "{CHECKOUT_SESSION_ID}" }, env, base),
     cancel_url: billingReturnUrl({ checkout: "cancelled" }, env, base),
     // The founding-member code (FOUNDING) is a promotion code on the coupon, so
     // Checkout's own field is what redeems it — PTD never applies the discount.
     allow_promotion_codes: true,
-    automatic_tax: { enabled: tax },
+    ...(mor ? { managed_payments: { enabled: true } } : { automatic_tax: { enabled: tax } }),
     ...(tax
       ? {
           billing_address_collection: "required",
@@ -470,6 +523,7 @@ export function checkoutParams(input: CheckoutInput): Record<string, unknown> {
           customer_update: { address: "auto" },
         }
       : {}),
+    ...(termsConsentRequired(env) ? { consent_collection: { terms_of_service: "required" } } : {}),
     subscription_data: { metadata: { orgId: String(input.orgId), product: "ptd-hosted", plan: input.plan, interval: input.interval } },
     metadata: { orgId: String(input.orgId), plan: input.plan, interval: input.interval },
     integration_identifier: INTEGRATION_IDENTIFIER,

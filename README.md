@@ -38,7 +38,7 @@ the migrations are plain SQL, so pointing `DATABASE_URL` at your own Postgres wo
 too — see [docs/self-hosting.md](docs/self-hosting.md#using-stock-postgres-instead).
 Migrations run automatically on container start.
 
-Hosted version: <https://ptd.danimoya.com> — flat $15/month per organization.
+Hosted version: <https://ptd.foor.tech>. Free tier, Team $15/org/month, Business $490/year (agent seats free). Self-hosting is free and open source under Apache 2.0.
 
 ## Security defaults
 

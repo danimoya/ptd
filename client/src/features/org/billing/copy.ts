@@ -23,7 +23,6 @@ const FEATURE_LINES: Partial<Record<Feature, string>> = {
   importers: "Importers for Toggl, Harvest, Jira and the rest",
   security_policy: "SSO and 2FA policy",
   audit_export: "Audit log and data export",
-  stripe_tax: "Stripe Tax on the invoices you issue",
   priority_support: "Priority support",
   ai: "AI features with your own provider key",
   ai_priority: "AI priority scoring with your own key",

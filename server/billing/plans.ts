@@ -11,7 +11,7 @@
  *   business     $49 per organization per month (or $490 a year): 50 human seats
  *                included, +$2 per human seat beyond that, and the surfaces an
  *                organization needs when it has to hand its numbers to someone
- *                else — certified invoices, SSO/2FA policy, audit export, Stripe Tax
+ *                else — certified invoices, SSO/2FA policy, audit export, priority support
  *
  * Two rules the rest of the billing code leans on:
  *
@@ -133,7 +133,6 @@ export const FEATURES = [
   "certified_invoices",
   "security_policy",
   "audit_export",
-  "stripe_tax",
   "priority_support",
   "ai",
   "ai_priority",
@@ -156,7 +155,6 @@ const BUSINESS_FEATURES: readonly Feature[] = [
   ...TEAM_FEATURES,
   "security_policy",
   "audit_export",
-  "stripe_tax",
   "priority_support",
   "ai_priority",
 ];
@@ -246,7 +244,11 @@ export const AI_USAGE_LOOKUP_KEY = "ptd_ai_usage_metered";
 export const DEFAULT_CERT_METER = "ptd_certified_invoices";
 export const DEFAULT_AI_METER = "ptd_ai_usage_cents";
 
-/** The promotion code a founding member types at Checkout. 40% off, first 100 orgs. */
+/**
+ * The promotion code a founding member types at Checkout.
+ * 40% off for 12 months, first 100 orgs, base plans and seats only.
+ * The coupon itself is configured in Stripe; this string is only the hint.
+ */
 export const FOUNDING_PROMOTION_CODE = "FOUNDING";
 
 const PRICE_ENV_KEYS: Record<PaidPlan, Record<Interval, string>> = {

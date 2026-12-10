@@ -112,7 +112,6 @@ describe("the feature table", () => {
     ai: ["team", "business", "self_hosted"],
     security_policy: ["business", "self_hosted"],
     audit_export: ["business", "self_hosted"],
-    stripe_tax: ["business", "self_hosted"],
     priority_support: ["business", "self_hosted"],
     ai_priority: ["business", "self_hosted"],
   };

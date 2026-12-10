@@ -1,6 +1,7 @@
 // Classic JSX transform (tsconfig keeps jsx: "preserve"), so React must be in scope.
 import React from "react";
 import { Link } from "react-router-dom";
+import { LEGAL_PAGES } from "./Legal";
 import PoweredBy from "@/components/PoweredBy";
 import { Folio, Footnote, Heading, InkButton, Measure } from "@/features/landing/chrome";
 import LedgerGlimpse from "@/features/landing/LedgerGlimpse";
@@ -313,7 +314,7 @@ function TitlePage() {
           </div>
 
           <p className="reveal reveal-5 font-numeric mt-6 text-[11px] leading-relaxed text-ink-muted">
-            Self-host free under Apache 2.0 · hosted $15 a month per organization, flat · agent seats free
+            Self-host free under Apache 2.0 · hosted from $15 a month per organization · agent seats free
           </p>
         </div>
 
@@ -415,7 +416,7 @@ function Colophon() {
             </p>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-2 sm:text-right">
+          <div className="grid gap-8 sm:grid-cols-3 sm:text-right">
             <nav aria-label="Source and documentation" className="grid gap-2">
               {[
                 [GITHUB, "GitHub"],
@@ -428,6 +429,17 @@ function Colophon() {
                 >
                   {label}
                 </a>
+              ))}
+            </nav>
+            <nav aria-label="Legal" className="grid gap-2" data-testid="footer-legal">
+              {LEGAL_PAGES.map((page) => (
+                <Link
+                  key={page.href}
+                  to={page.href}
+                  className="focus-ink font-numeric text-[11px] text-ink-muted hover:text-vermilion"
+                >
+                  {page.short}
+                </Link>
               ))}
             </nav>
             <nav aria-label="Machine-readable" className="grid gap-2">
