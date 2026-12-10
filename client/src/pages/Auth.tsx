@@ -14,6 +14,7 @@ import ResetPanel from "@/features/auth/ResetPanel";
 import OidcButtons from "@/features/auth/OidcButtons";
 import TotpPanel from "@/features/auth/TotpPanel";
 import TotpSetupPanel from "@/features/auth/TotpSetupPanel";
+import { checkoutBuy, checkoutPath, clearCheckoutIntent, pathAfterAuth, rememberCheckoutIntent } from "@/features/auth/checkoutIntent";
 
 /* ─────────────────────────────────────────────────────────────────────────
  * The way in.
@@ -90,6 +91,16 @@ export default function Auth() {
   const [agentEmail, setAgentEmail] = useState("");
   const [agentResult, setAgentResult] = useState<AgentSignupResult | null>(null);
 
+  // Keep a paid-plan choice across the OIDC round trip. An invitation wins: joining
+  // someone else's organization is not a checkout.
+  useEffect(() => {
+    if (inviteToken) {
+      clearCheckoutIntent();
+      return;
+    }
+    rememberCheckoutIntent(params.get("plan"), params.get("interval"));
+  }, [inviteToken, params]);
+
   useEffect(() => {
     let live = true;
     getProviders().then((list) => live && setProviders(list));
@@ -120,7 +131,7 @@ export default function Auth() {
           return;
         }
         keepSession(result.token, result.user?.email, result.orgId ?? undefined);
-        enter();
+        finish(Boolean(inviteToken));
       })
       .catch((e) => live && setError(e instanceof Error ? e.message : "That sign-in could not be completed"))
       .finally(() => {
@@ -163,6 +174,18 @@ export default function Auth() {
     window.location.reload();
   };
 
+  /** After a real sign-in. A pricing-page plan opens checkout; an invitation does not. */
+  const finish = (invited = false) => {
+    enter(
+      pathAfterAuth({
+        plan: params.get("plan"),
+        interval: params.get("interval"),
+        redirectTo: params.get("redirectTo"),
+        invited,
+      }),
+    );
+  };
+
   /** Take the one-time code (or the failure) out of the address bar. */
   const stripOidcParams = () => {
     const next = new URLSearchParams(window.location.search);
@@ -198,11 +221,13 @@ export default function Auth() {
       // With an invitation in hand, joining is part of coming in. A refusal here
       // (wrong address, expired link) is reported without throwing the session
       // away — the caller is signed in either way, and can carry on.
+      let invited = false;
       if (inviteToken && invite && !invite.accepted && !invite.expired) {
         try {
           const accepted = await acceptInvitation(inviteToken, result.token);
           keepSession(result.token, result.user?.email ?? email.trim(), accepted.orgId);
           setJoined(invite.orgName);
+          invited = true;
         } catch (e) {
           setError(
             `${e instanceof Error ? e.message : "The invitation could not be accepted"} — you are signed in, but not yet on that organization's roll.`
@@ -211,7 +236,7 @@ export default function Auth() {
           return;
         }
       }
-      enter();
+      finish(invited);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not sign you in");
     } finally {
@@ -277,6 +302,9 @@ export default function Auth() {
             ? "One password, and you are back where you left off."
             : "Your work is where you left it.";
 
+  const chosenPlan = inviteToken ? null : checkoutBuy(params.get("plan"), params.get("interval"));
+  const checkoutRedirect = chosenPlan ? checkoutPath(chosenPlan) : undefined;
+
   return (
     <div className="grain min-h-[100dvh]">
       <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-5 py-8 sm:px-8 sm:py-12">
@@ -316,14 +344,14 @@ export default function Auth() {
               }}
             />
           ) : mode === "setup" ? (
-            <TotpSetupPanel onDone={() => enter()} />
+            <TotpSetupPanel onDone={() => finish()} />
           ) : challenge ? (
             <TotpPanel
               challenge={challenge}
               onSession={(token, addr, note) => {
                 keepSession(token, addr ?? email.trim() ?? undefined);
                 if (note) setNotice(note);
-                enter();
+                finish();
               }}
               onCancel={() => {
                 setChallenge(null);
@@ -470,7 +498,7 @@ export default function Auth() {
               {error && (
                 <button
                   type="button"
-                  onClick={() => enter()}
+                  onClick={() => finish()}
                   className="focus-ink font-numeric text-[11px] uppercase tracking-[0.18em] text-ink-muted hover:text-ink"
                 >
                   Continue to PTD &rarr;
@@ -485,6 +513,7 @@ export default function Auth() {
               <OidcButtons
                 providers={providers}
                 inviteToken={inviteToken || undefined}
+                redirectTo={inviteToken ? undefined : checkoutRedirect}
                 label={mode === "register" ? "Or open one with" : "Or continue with"}
               />
 

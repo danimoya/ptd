@@ -1,6 +1,8 @@
 // Classic JSX transform (tsconfig keeps jsx: "preserve"), so React must be in scope.
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { LEGAL_PAGES } from "@/pages/Legal";
 import { InkButton, QuietButton } from "./chrome";
 import ContactForm from "./ContactForm";
 
@@ -62,7 +64,7 @@ export const PLANS: PlanCopy[] = [
       "Everything in Team",
       "Certified invoices and verifiable links, included",
       "SSO, 2FA, audit log and data export",
-      "Stripe Tax and priority support",
+      "Priority support",
       "AI priority scoring with your own key",
     ],
   },
@@ -284,11 +286,35 @@ function PricingFace({ onContact }: { onContact: () => void }) {
         </ul>
 
         <div className="mt-5">
-          <InkButton to="/auth?mode=register">Create an organization</InkButton>
+          <InkButton
+            testId="pricing-cta"
+            to={
+              price === 0
+                ? "/auth?mode=register"
+                : `/auth?mode=register&plan=${active.key}&interval=${cycle === "annual" ? "year" : "month"}`
+            }
+          >
+            {price === 0 ? "Create a free organization" : `Start ${active.name}`}
+          </InkButton>
         </div>
-        <p className="font-numeric mt-3 text-[10px] leading-relaxed text-ink-muted">
-          Founding members: 40% off for the first 100 organizations.
+        <p className="font-numeric mt-3 text-[10px] leading-relaxed text-ink-muted" data-testid="pricing-founding">
+          Founding members: 40% off for your first 12 months, for the first 100 organizations. Enter code FOUNDING at checkout.
         </p>
+        <p className="font-numeric mt-2 text-[10px] leading-relaxed text-ink-muted">
+          Prices in US dollars. Tax is added at checkout where it applies. Cancel any time, from Org → Billing.
+        </p>
+        <p className="font-numeric mt-2 text-[10px] leading-relaxed text-ink-muted">
+          <Link to="/org/billing?tab=billing" data-testid="pricing-existing" className="underline underline-offset-4 hover:text-ink">
+            Already have an organization? Open billing
+          </Link>
+        </p>
+        <nav aria-label="Legal" data-testid="pricing-legal" className="font-numeric mt-2 flex flex-wrap gap-x-3 text-[10px] text-ink-muted">
+          {LEGAL_PAGES.map((page) => (
+            <Link key={page.href} to={page.href} className="underline underline-offset-4 hover:text-ink">
+              {page.title}
+            </Link>
+          ))}
+        </nav>
       </section>
 
       {/* Larger deployments */}

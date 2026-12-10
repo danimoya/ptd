@@ -1,3 +1,5 @@
+// Classic JSX transform (tsconfig keeps jsx: "preserve"), so React must be in scope.
+import React from "react";
 import { cn } from "@/lib/utils";
 
 /**

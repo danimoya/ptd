@@ -33,7 +33,9 @@ import {
 } from "../billing/plans";
 import {
   PRICE_USD,
+  CHECKOUT_PAUSED_MESSAGE,
   changeSubscriptionPlan,
+  checkoutEnabled,
   createCheckoutSession,
   createPortalSession,
   ensureCustomer,
@@ -87,6 +89,7 @@ defineAction({
   description:
     "Everything the Billing tab draws: the plan and interval, the price list, the seat limits and what is in use (humans, agents, total, billable overage), " +
     "the metered add-ons so far this period (certified invoices, AI cents), the live subscription state, and the founding-member code while one is on offer. " +
+    "checkoutPaused is true while PTD_CHECKOUT_ENABLED pauses new subscriptions; the portal is unaffected. " +
     "On a self-hosted deployment it answers { hosted: false } and nothing else — there is no billing to report.",
   input: z.object({}),
   requiredRole: "admin",
@@ -182,6 +185,8 @@ defineAction({
       subscription,
       portalAvailable: Boolean(current.stripeCustomerId) && Boolean(process.env.STRIPE_SECRET_KEY),
       configured: Boolean(process.env.STRIPE_SECRET_KEY) && pricesConfigured(),
+      /** True while `PTD_CHECKOUT_ENABLED` pauses new subscriptions; the portal is unaffected. */
+      checkoutPaused: !checkoutEnabled(),
       memberCap: limits.totalMembers,
       // The founding offer is only worth showing to an organization that has not
       // bought yet: the code is redeemed at Checkout, not in the portal.
@@ -196,13 +201,16 @@ defineAction({
   title: "Start checkout",
   description:
     "Create a Stripe Checkout Session for a plan and interval and return its URL for the browser to follow. " +
-    "The session carries the flat plan price, the seat price when Business is already past 50 humans, and both usage meters; promotion codes (FOUNDING) are accepted there. Owner only.",
+    "The session carries the flat plan price, the seat price when Business is already past 50 humans, and both usage meters; promotion codes (FOUNDING) are accepted there. " +
+    "While checkout is paused the action refuses before any database or Stripe call. Owner only.",
   input: z.object({ plan: planArg, interval: intervalArg }),
   requiredRole: "owner",
   audited: true,
   surface: "org",
   handler: async (args, ctx) => {
     if (!isHosted()) return OFF;
+    // Kill switch: refuse before any database or Stripe call, including customer creation.
+    if (!checkoutEnabled()) throw new ActionError("conflict", CHECKOUT_PAUSED_MESSAGE);
     try {
       const org = await getOrgBilling(ctx.orgId);
       if (!org) throw new ActionError("not_found", "Organization not found");

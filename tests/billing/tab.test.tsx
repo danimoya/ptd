@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import type { Role } from "../../db/schema";
 import { describeHostedPlans } from "../../server/billing/plans";
 
@@ -29,6 +29,11 @@ vi.mock("@/lib/api", () => ({
 
 const BillingTab = (await import("../../client/src/features/org/BillingTab")).default;
 
+function SearchEcho() {
+  const { search } = useLocation();
+  return <div data-testid="location-search">{search}</div>;
+}
+
 const PLANS = describeHostedPlans().map((p) => ({ ...p, features: [...p.features] }));
 const planOf = (name: "free" | "team" | "business") => PLANS.find((p) => p.plan === name)!;
 
@@ -39,6 +44,7 @@ function mount(search = "", role: Role = "owner") {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/org/billing${search}`]}>
+        <SearchEcho />
         <BillingTab />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -292,7 +298,7 @@ describe("BillingTab", () => {
     callAction.mockResolvedValue(status({ foundingCode: "FOUNDING" }));
     const view = mount();
     const hint = await screen.findByTestId("billing-founding");
-    expect(hint.textContent).toContain("40% off for the first 100 organizations");
+    expect(hint.textContent).toContain("40% off for your first 12 months, for the first 100 organizations");
     expect(hint.textContent).toContain("FOUNDING");
     view.unmount();
 
@@ -377,5 +383,76 @@ describe("BillingTab", () => {
     mount();
     await screen.findByTestId("billing-tab");
     expect(screen.getByTestId("billing-current-team")).toBeInTheDocument();
+  });
+
+  it("does not claim Stripe Tax on the invoices you issue", async () => {
+    callAction.mockResolvedValue(status());
+    mount();
+    const business = await screen.findByTestId("billing-plan-business");
+    expect(business.textContent).toContain("Priority support");
+    expect(business.textContent).not.toContain("Stripe Tax");
+  });
+
+  it("links the legal pages from checkout", async () => {
+    callAction.mockResolvedValue(status());
+    mount();
+    const legal = await screen.findByTestId("billing-legal");
+    expect(legal.textContent).toContain("Terms of Service");
+    expect(legal.textContent).toContain("Privacy Policy");
+    expect(legal.textContent).toContain("Refund Policy");
+    expect(legal.querySelector('a[href="/terms"]')).toBeTruthy();
+    expect(legal.querySelector('a[href="/privacy"]')).toBeTruthy();
+    expect(legal.querySelector('a[href="/refunds"]')).toBeTruthy();
+  });
+});
+
+describe("BillingTab checkout pause", () => {
+  it("shows the paused banner and disables the upgrade button", async () => {
+    callAction.mockResolvedValue(status({ checkoutPaused: true }));
+    mount();
+    const banner = await screen.findByTestId("billing-banner-paused");
+    expect(banner.textContent).toContain("Checkout is paused");
+    expect((await screen.findByTestId("billing-upgrade")) as HTMLButtonElement).toBeDisabled();
+  });
+
+  it("shows no paused banner and an enabled upgrade button when checkout is open", async () => {
+    callAction.mockResolvedValue(status({ checkoutPaused: false }));
+    mount();
+    expect((await screen.findByTestId("billing-upgrade")) as HTMLButtonElement).not.toBeDisabled();
+    expect(screen.queryByTestId("billing-banner-paused")).toBeNull();
+  });
+
+  it("starts one checkout from ?buy= and then drops the parameter", async () => {
+    callAction.mockImplementation(async (name: string) => {
+      if (name === "billing.checkout") return { hosted: true, url: "https://checkout.stripe.test/c/pay/cs_buy" };
+      return status();
+    });
+    mount("?tab=billing&buy=team:year");
+    await waitFor(() => expect(callAction).toHaveBeenCalledWith("billing.checkout", { plan: "team", interval: "year" }));
+    expect(callAction.mock.calls.filter((c) => c[0] === "billing.checkout")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId("location-search").textContent ?? "").not.toContain("buy="));
+    expect(screen.getByTestId("location-search").textContent).toContain("tab=billing");
+    await waitFor(() => expect(window.location.href).toBe("https://checkout.stripe.test/c/pay/cs_buy"));
+  });
+
+  it("does not start checkout from ?buy= while paused, or for an org that already pays", async () => {
+    callAction.mockResolvedValue(status({ checkoutPaused: true }));
+    const paused = mount("?buy=business:month");
+    expect(await screen.findByTestId("billing-banner-paused")).toBeInTheDocument();
+    await screen.findByTestId("billing-upgrade");
+    expect(callAction).not.toHaveBeenCalledWith("billing.checkout", expect.anything());
+    paused.unmount();
+
+    callAction.mockResolvedValue(teamStatus());
+    mount("?buy=business:year");
+    await screen.findByTestId("billing-tab");
+    expect(callAction).not.toHaveBeenCalledWith("billing.checkout", expect.anything());
+  });
+
+  it("ignores a buy parameter that is not a plan we sell", async () => {
+    callAction.mockResolvedValue(status());
+    mount("?buy=enterprise:month");
+    await screen.findByTestId("billing-upgrade");
+    expect(callAction).not.toHaveBeenCalledWith("billing.checkout", expect.anything());
   });
 });

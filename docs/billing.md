@@ -13,7 +13,7 @@ is exempt from every limit. The Org → Billing tab does not appear.
 
 ## Hosted: three plans, one price per organization
 
-<https://ptd.danimoya.com> — the price is per **organization**, never per seat, and
+<https://ptd.foor.tech> — the price is per **organization**, never per seat, and
 **agent seats are free**. An agent pays its own API bill; charging for its chair as
 well would be charging twice.
 
@@ -22,18 +22,51 @@ well would be charging twice.
 | `self_hosted` | free | no limit | Everything, with no billing code in the running process |
 | `free` | $0 | **3 seats, humans and agents together** | One organization, all four surfaces, MCP and REST, community support |
 | `team` | **$15**/org/month, or **$150** a year | up to **10**; agents free | Every surface and integration, OAuth connectors for Claude.ai and ChatGPT, signed webhooks, importers, certified invoices at $1 each |
-| `business` | **$49**/org/month, or **$490** a year | **50** included, then **$2** per human seat a month (**$20** a year); agents free | Certified invoices and verifiable links included, SSO/2FA policy, audit log and data export, Stripe Tax, priority support, AI priority scoring with your own key |
+| `business` | **$49**/org/month, or **$490** a year | **50** included, then **$2** per human seat a month (**$20** a year); agents free | Certified invoices and verifiable links included, SSO/2FA policy, audit log and data export, priority support, AI priority scoring with your own key |
 
 The yearly price is ten months — **two months free**, which is $12.50 a month on
 Team and $40.83 on Business. Whatever the plan, a hosted organization is capped at
 **100 members** counting humans and agents (`PTD_HOSTED_MAX_MEMBERS`); past that it
 wants a deployment of its own, which is a conversation rather than a checkout.
 
-**Founding members**: the promotion code `FOUNDING` — 40% off, first 100
-organizations — is typed into the promotion-code field at Stripe Checkout
-(`allow_promotion_codes`), not applied by PTD. The Billing tab only offers it while
-the organization has no subscription yet, because that is the only place it can be
-redeemed.
+**Founding members**: the promotion code `FOUNDING` — 40% off for your first 12
+months, for the first 100 organizations — is typed into the promotion-code field
+at Stripe Checkout (`allow_promotion_codes`), not applied by PTD. The 12 months
+are the first 12 monthly invoices, or the first yearly invoice (it ends before
+renewal). It applies to the Team and Business base prices and to extra human
+seats only, not to certified invoices or AI usage. The Billing tab only offers
+the code while the organization has no subscription yet, because that is the
+only place it can be redeemed.
+
+### Merchant of record and tax
+
+`STRIPE_MANAGED_PAYMENTS=1` makes Stripe, or an affiliate of Stripe, the seller
+of record on **new** Checkout sessions. The session sends
+`managed_payments[enabled]=true` and omits `automatic_tax`, `tax_id_collection`,
+`billing_address_collection` and `customer_update`, which Stripe rejects on a
+Managed Payments session. A customer PTD already created is still passed
+through; Stripe's current docs say that customer is accepted and updated.
+Those docs do not explicitly confirm Billing meter prices on a Managed Payments
+subscription. The certified-invoice and AI items are still sent; confirm them in
+the Stripe sandbox before live traffic (TODO in `checkoutParams`).
+Unset, checkout is unchanged, and `STRIPE_TAX_ENABLED=1` remains the Stripe Tax
+fallback (you are the seller; Stripe only calculates).
+
+`STRIPE_REQUIRE_TERMS=1` adds `consent_collection[terms_of_service]=required`.
+Stripe shows that checkbox only when a Terms URL is saved in the Dashboard's
+public details (`/terms`).
+
+`PTD_CHECKOUT_ENABLED` set to `0`, `false`, `off` or `no` refuses
+`billing.checkout` before any database or Stripe call, including customer
+creation. `billing.status` reports `checkoutPaused: true`, and the Billing tab
+shows a paused banner with the buy button disabled. The portal, webhooks, plan
+changes, metering and existing subscriptions keep working. Unset means checkout
+is open.
+
+Legal pages for the hosted service live at `/terms`, `/privacy` and `/refunds`.
+The bracketed placeholders in those pages (`[LEGAL ENTITY]`, `[ADDRESS]`,
+`[UID/VAT]`, `[SUPPORT EMAIL]`) are still to be filled in, and the text is a
+draft that needs legal review.
 
 ### Add-ons, metered
 
@@ -109,6 +142,10 @@ If you want to charge for a deployment you operate:
 | `STRIPE_PRICE_CERT_INVOICE` / `STRIPE_PRICE_AI_USAGE` | The two metered prices |
 | `STRIPE_METER_CERT_INVOICE` / `STRIPE_METER_AI_USAGE` | Meter `event_name`s, if yours differ from `ptd_certified_invoices` / `ptd_ai_usage_cents` |
 | `STRIPE_COUPON_FOUNDING` | The founding-member coupon. Unset means the tab offers no code |
+| `STRIPE_MANAGED_PAYMENTS` | `1` = Stripe is merchant of record on new Checkout sessions (`managed_payments[enabled]=true`, tax parameters omitted). Unset = off |
+| `STRIPE_TAX_ENABLED` | `1` = Stripe Tax fallback, only when Managed Payments is off. Unset = off |
+| `STRIPE_REQUIRE_TERMS` | `1` = Checkout requires a Terms of Service checkbox. Needs the Terms URL in Stripe's public details. Unset = off |
+| `PTD_CHECKOUT_ENABLED` | `0`, `false`, `off` or `no` pauses new checkouts. Unset = checkout enabled. Portal, webhooks and existing subscriptions are unaffected |
 | `PTD_HOSTED_MAX_MEMBERS` | The hard member cap, humans and agents. Default 100 |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the endpoint pointed at `/api/billing/webhook` |
 | `PTD_PUBLIC_URL` | Where Stripe returns the customer to |

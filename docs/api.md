@@ -1391,7 +1391,7 @@ Move an existing subscription to another plan or billing interval in place — T
 
 **Start checkout** · role `owner` and above
 
-Create a Stripe Checkout Session for a plan and interval and return its URL for the browser to follow. The session carries the flat plan price, the seat price when Business is already past 50 humans, and both usage meters; promotion codes (FOUNDING) are accepted there. Owner only.
+Create a Stripe Checkout Session for a plan and interval and return its URL for the browser to follow. The session carries the flat plan price, the seat price when Business is already past 50 humans, and both usage meters; promotion codes (FOUNDING) are accepted there. While checkout is paused the action refuses before any database or Stripe call. Owner only.
 
 | field | type | | meaning |
 |---|---|---|---|
@@ -1421,7 +1421,7 @@ Takes no arguments.
 
 **Billing status** · role `admin` and above
 
-Everything the Billing tab draws: the plan and interval, the price list, the seat limits and what is in use (humans, agents, total, billable overage), the metered add-ons so far this period (certified invoices, AI cents), the live subscription state, and the founding-member code while one is on offer. On a self-hosted deployment it answers { hosted: false } and nothing else — there is no billing to report.
+Everything the Billing tab draws: the plan and interval, the price list, the seat limits and what is in use (humans, agents, total, billable overage), the metered add-ons so far this period (certified invoices, AI cents), the live subscription state, and the founding-member code while one is on offer. checkoutPaused is true while PTD_CHECKOUT_ENABLED pauses new subscriptions; the portal is unaffected. On a self-hosted deployment it answers { hosted: false } and nothing else — there is no billing to report.
 
 Takes no arguments.
 

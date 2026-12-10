@@ -25,7 +25,6 @@ export type Feature =
   | "certified_invoices"
   | "security_policy"
   | "audit_export"
-  | "stripe_tax"
   | "priority_support"
   | "ai"
   | "ai_priority";
@@ -118,6 +117,8 @@ export interface BillingStatus {
   portalAvailable?: boolean;
   /** Stripe key plus all four plan prices present. */
   configured?: boolean;
+  /** New subscriptions are paused (`PTD_CHECKOUT_ENABLED`). The portal is unaffected. */
+  checkoutPaused?: boolean;
   memberCap?: number | null;
   /** The code a founding member types at Checkout, while one is on offer. */
   foundingCode?: string | null;
@@ -177,6 +178,10 @@ export function normalisePlan(value: StoredPlan | null | undefined): BillingPlan
 
 export function isPaidPlan(value: unknown): value is PaidPlan {
   return value === "team" || value === "business";
+}
+
+export function isInterval(value: unknown): value is Interval {
+  return value === "month" || value === "year";
 }
 
 /** Whole dollars stay whole; cents are printed as cents. */

@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-d
 import Layout from "./components/Layout";
 import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
+import Legal from "./pages/Legal";
 import OAuthConsent from "./pages/OAuthConsent";
 import Overview from "./pages/Overview";
 import Plan from "./pages/Plan";
@@ -50,6 +51,9 @@ export default function App() {
         <Route path="/oauth/consent" element={<OAuthConsent />} />
         <Route path="/" element={<Root />} />
         <Route path="/welcome" element={<Landing />} />
+        <Route path="/terms" element={<Legal doc="terms" />} />
+        <Route path="/privacy" element={<Legal doc="privacy" />} />
+        <Route path="/refunds" element={<Legal doc="refunds" />} />
         {/* Public and outside the shell: whoever is checking an invoice has no
             account here, and a verification page is not a place to sell them one. */}
         <Route path="/verify/:token" element={<Verify />} />
